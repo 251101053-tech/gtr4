@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Data;
 using System.Data.SQLite;
 using System.Drawing;
@@ -14,6 +14,9 @@ namespace gtr4
         string dbYolu = "Data Source=obs.db;Version=3;";
         int seciliOgrId = 0;
         int seciliDersId = 0;
+        string aktifDil = "TR";
+
+        MaterialButton btnDilTR, btnDilEN;
 
         MaterialTabSelector tabSelector;
         MaterialTabControl tabControl;
@@ -35,18 +38,23 @@ namespace gtr4
         MaterialButton btnDokumAl;
         DataGridView dgvDokum;
 
+        private void Form1_Load(object sender, EventArgs e)
+        {
+
+        }
+
         public Form1()
         {
             InitializeComponent();
             ArayuzuOlustur();
             VeritabaniOlustur();
+            DiliUygula("TR");
             TumVerileriYenile();
         }
 
         private void ArayuzuOlustur()
         {
             this.Controls.Clear();
-            this.Text = "OBS - Öğrenci Bilgi Sistemi v1.0";
             this.Size = new Size(1000, 650);
             this.StartPosition = FormStartPosition.CenterScreen;
 
@@ -59,11 +67,40 @@ namespace gtr4
                 TextShade.WHITE
             );
 
+            // ÜST DİL DEĞİŞTİRME PANELİ (SAĞ ÜST)
+            Panel pnlDil = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 42,
+                BackColor = Color.FromArgb(48, 63, 159)
+            };
+
+            btnDilEN = new MaterialButton
+            {
+                Text = "ENGLISH",
+                Location = new Point(880, 4),
+                Width = 95,
+                Type = MaterialButton.MaterialButtonType.Contained
+            };
+            btnDilTR = new MaterialButton
+            {
+                Text = "TÜRKÇE",
+                Location = new Point(780, 4),
+                Width = 95,
+                Type = MaterialButton.MaterialButtonType.Contained
+            };
+
+            btnDilTR.Click += (s, e) => DiliUygula("TR");
+            btnDilEN.Click += (s, e) => DiliUygula("EN");
+
+            pnlDil.Controls.Add(btnDilTR);
+            pnlDil.Controls.Add(btnDilEN);
+
             tabControl = new MaterialTabControl { Dock = DockStyle.Fill };
-            tabOgrenci = new TabPage("Öğrenci İşlemleri");
-            tabDers = new TabPage("Ders İşlemleri");
-            tabKayit = new TabPage("Ders Kaydı");
-            tabDokum = new TabPage("Dökümler");
+            tabOgrenci = new TabPage();
+            tabDers = new TabPage();
+            tabKayit = new TabPage();
+            tabDokum = new TabPage();
 
             tabControl.TabPages.AddRange(new[] { tabOgrenci, tabDers, tabKayit, tabDokum });
 
@@ -76,17 +113,18 @@ namespace gtr4
 
             this.Controls.Add(tabControl);
             this.Controls.Add(tabSelector);
+            this.Controls.Add(pnlDil);
 
             // 1. SEKME: ÖĞRENCİ İŞLEMLERİ
-            txtOgrNo = new MaterialTextBox2 { Hint = "Öğrenci No", Location = new Point(20, 20), Width = 250 };
-            txtOgrAd = new MaterialTextBox2 { Hint = "Adı Soyadı", Location = new Point(20, 85), Width = 250 };
-            txtOgrBolum = new MaterialTextBox2 { Hint = "Bölümü", Location = new Point(20, 150), Width = 250 };
+            txtOgrNo = new MaterialTextBox2 { Location = new Point(20, 20), Width = 250 };
+            txtOgrAd = new MaterialTextBox2 { Location = new Point(20, 85), Width = 250 };
+            txtOgrBolum = new MaterialTextBox2 { Location = new Point(20, 150), Width = 250 };
 
-            btnOgrEkle = new MaterialButton { Text = "EKLE", Location = new Point(20, 220), Width = 80 };
-            btnOgrGuncelle = new MaterialButton { Text = "DÜZENLE", Location = new Point(105, 220), Width = 90 };
-            btnOgrSil = new MaterialButton { Text = "SİL", Location = new Point(200, 220), Width = 70 };
+            btnOgrEkle = new MaterialButton { Location = new Point(20, 220), Width = 80 };
+            btnOgrGuncelle = new MaterialButton { Location = new Point(105, 220), Width = 90 };
+            btnOgrSil = new MaterialButton { Location = new Point(200, 220), Width = 70 };
 
-            dgvOgrenciler = TabloStiliOlustur(new Point(300, 20), new Size(650, 480));
+            dgvOgrenciler = TabloStiliOlustur(new Point(300, 20), new Size(650, 440));
 
             btnOgrEkle.Click += BtnOgrEkle_Click;
             btnOgrGuncelle.Click += BtnOgrGuncelle_Click;
@@ -106,15 +144,15 @@ namespace gtr4
             tabOgrenci.Controls.AddRange(new Control[] { txtOgrNo, txtOgrAd, txtOgrBolum, btnOgrEkle, btnOgrGuncelle, btnOgrSil, dgvOgrenciler });
 
             // 2. SEKME: DERS İŞLEMLERİ
-            txtDersKodu = new MaterialTextBox2 { Hint = "Ders Kodu (Örn: BİL101)", Location = new Point(20, 20), Width = 250 };
-            txtDersAdi = new MaterialTextBox2 { Hint = "Ders Adı", Location = new Point(20, 85), Width = 250 };
-            txtDersKredi = new MaterialTextBox2 { Hint = "Kredi (Sayı)", Location = new Point(20, 150), Width = 250 };
+            txtDersKodu = new MaterialTextBox2 { Location = new Point(20, 20), Width = 250 };
+            txtDersAdi = new MaterialTextBox2 { Location = new Point(20, 85), Width = 250 };
+            txtDersKredi = new MaterialTextBox2 { Location = new Point(20, 150), Width = 250 };
 
-            btnDersEkle = new MaterialButton { Text = "EKLE", Location = new Point(20, 220), Width = 80 };
-            btnDersGuncelle = new MaterialButton { Text = "DÜZENLE", Location = new Point(105, 220), Width = 90 };
-            btnDersSil = new MaterialButton { Text = "SİL", Location = new Point(200, 220), Width = 70 };
+            btnDersEkle = new MaterialButton { Location = new Point(20, 220), Width = 80 };
+            btnDersGuncelle = new MaterialButton { Location = new Point(105, 220), Width = 90 };
+            btnDersSil = new MaterialButton { Location = new Point(200, 220), Width = 70 };
 
-            dgvDersler = TabloStiliOlustur(new Point(300, 20), new Size(650, 480));
+            dgvDersler = TabloStiliOlustur(new Point(300, 20), new Size(650, 440));
 
             btnDersEkle.Click += BtnDersEkle_Click;
             btnDersGuncelle.Click += BtnDersGuncelle_Click;
@@ -134,12 +172,12 @@ namespace gtr4
             tabDers.Controls.AddRange(new Control[] { txtDersKodu, txtDersAdi, txtDersKredi, btnDersEkle, btnDersGuncelle, btnDersSil, dgvDersler });
 
             // 3. SEKME: DERS KAYDI
-            cmbKayitOgrenci = new MaterialComboBox { Hint = "Öğrenci Seçin", Location = new Point(20, 20), Width = 260 };
-            cmbKayitDers = new MaterialComboBox { Hint = "Ders Seçin", Location = new Point(20, 90), Width = 260 };
-            btnDersKaydet = new MaterialButton { Text = "DERSİ ÖĞRENCİYE ATA", Location = new Point(20, 160), Width = 260 };
-            btnKayitSil = new MaterialButton { Text = "SEÇİLİ KAYDI SİL", Location = new Point(20, 215), Width = 260 };
+            cmbKayitOgrenci = new MaterialComboBox { Location = new Point(20, 20), Width = 260 };
+            cmbKayitDers = new MaterialComboBox { Location = new Point(20, 90), Width = 260 };
+            btnDersKaydet = new MaterialButton { Location = new Point(20, 160), Width = 260 };
+            btnKayitSil = new MaterialButton { Location = new Point(20, 215), Width = 260 };
 
-            dgvKayitlar = TabloStiliOlustur(new Point(300, 20), new Size(650, 480));
+            dgvKayitlar = TabloStiliOlustur(new Point(300, 20), new Size(650, 440));
 
             btnDersKaydet.Click += BtnDersKaydet_Click;
             btnKayitSil.Click += BtnKayitSil_Click;
@@ -147,18 +185,11 @@ namespace gtr4
             tabKayit.Controls.AddRange(new Control[] { cmbKayitOgrenci, cmbKayitDers, btnDersKaydet, btnKayitSil, dgvKayitlar });
 
             // 4. SEKME: DÖKÜMLER
-            cmbDokumTuru = new MaterialComboBox { Hint = "Döküm Türü Seçin", Location = new Point(20, 20), Width = 280 };
-            cmbDokumTuru.Items.AddRange(new object[] {
-                "1 - Tüm Öğrenci Listesi",
-                "2 - Seçili Öğrencinin Aldığı Dersler",
-                "3 - Tüm Derslerin Dökümü"
-            });
-            cmbDokumTuru.SelectedIndex = 0;
+            cmbDokumTuru = new MaterialComboBox { Location = new Point(20, 20), Width = 280 };
+            cmbDokumOgrenciSec = new MaterialComboBox { Location = new Point(320, 20), Width = 280, Enabled = false };
+            btnDokumAl = new MaterialButton { Location = new Point(620, 25), Width = 180 };
 
-            cmbDokumOgrenciSec = new MaterialComboBox { Hint = "Öğrenci Seçin (2. Seçenek İçin)", Location = new Point(320, 20), Width = 280, Enabled = false };
-            btnDokumAl = new MaterialButton { Text = "DÖKÜMÜ GETİR", Location = new Point(620, 25), Width = 180 };
-
-            dgvDokum = TabloStiliOlustur(new Point(20, 95), new Size(930, 405));
+            dgvDokum = TabloStiliOlustur(new Point(20, 95), new Size(930, 365));
 
             cmbDokumTuru.SelectedIndexChanged += (s, e) =>
             {
@@ -167,6 +198,102 @@ namespace gtr4
             btnDokumAl.Click += BtnDokumAl_Click;
 
             tabDokum.Controls.AddRange(new Control[] { cmbDokumTuru, cmbDokumOgrenciSec, btnDokumAl, dgvDokum });
+        }
+
+        private void DiliUygula(string dil)
+        {
+            aktifDil = dil;
+            bool tr = (dil == "TR");
+
+            this.Text = tr ? "OBS - Öğrenci Bilgi Sistemi v1.0" : "SIS - Student Information System v1.0";
+
+            // Sekme Başlıkları
+            tabOgrenci.Text = tr ? "Öğrenci İşlemleri" : "Student Operations";
+            tabDers.Text = tr ? "Ders İşlemleri" : "Course Operations";
+            tabKayit.Text = tr ? "Ders Kaydı" : "Course Enrollment";
+            tabDokum.Text = tr ? "Dökümler" : "Reports";
+            tabSelector.Invalidate();
+
+            // 1. Sekme: Öğrenci
+            txtOgrNo.Hint = tr ? "Öğrenci No" : "Student ID";
+            txtOgrAd.Hint = tr ? "Adı Soyadı" : "Full Name";
+            txtOgrBolum.Hint = tr ? "Bölümü" : "Department";
+            btnOgrEkle.Text = tr ? "EKLE" : "ADD";
+            btnOgrGuncelle.Text = tr ? "DÜZENLE" : "EDIT";
+            btnOgrSil.Text = tr ? "SİL" : "DELETE";
+
+            // 2. Sekme: Ders
+            txtDersKodu.Hint = tr ? "Ders Kodu (Örn: BİL101)" : "Course Code (e.g. CS101)";
+            txtDersAdi.Hint = tr ? "Ders Adı" : "Course Name";
+            txtDersKredi.Hint = tr ? "Kredi (Sayı)" : "Credits (Number)";
+            btnDersEkle.Text = tr ? "EKLE" : "ADD";
+            btnDersGuncelle.Text = tr ? "DÜZENLE" : "EDIT";
+            btnDersSil.Text = tr ? "SİL" : "DELETE";
+
+            // 3. Sekme: Kayıt
+            cmbKayitOgrenci.Hint = tr ? "Öğrenci Seçin" : "Select Student";
+            cmbKayitDers.Hint = tr ? "Ders Seçin" : "Select Course";
+            btnDersKaydet.Text = tr ? "DERSİ ÖĞRENCİYE ATA" : "ASSIGN COURSE TO STUDENT";
+            btnKayitSil.Text = tr ? "SEÇİLİ KAYDI SİL" : "DELETE SELECTED RECORD";
+
+            // 4. Sekme: Dökümler
+            int seciliIndex = cmbDokumTuru.SelectedIndex >= 0 ? cmbDokumTuru.SelectedIndex : 0;
+            cmbDokumTuru.Hint = tr ? "Döküm Türü Seçin" : "Select Report Type";
+            cmbDokumTuru.Items.Clear();
+            if (tr)
+            {
+                cmbDokumTuru.Items.AddRange(new object[] {
+                    "1 - Tüm Öğrenci Listesi",
+                    "2 - Seçili Öğrencinin Aldığı Dersler",
+                    "3 - Tüm Derslerin Dökümü"
+                });
+            }
+            else
+            {
+                cmbDokumTuru.Items.AddRange(new object[] {
+                    "1 - All Students List",
+                    "2 - Courses Taken by Selected Student",
+                    "3 - All Courses Report"
+                });
+            }
+            cmbDokumTuru.SelectedIndex = seciliIndex;
+            cmbDokumOgrenciSec.Hint = tr ? "Öğrenci Seçin (2. Seçenek İçin)" : "Select Student (For Option 2)";
+            btnDokumAl.Text = tr ? "DÖKÜMÜ GETİR" : "GENERATE REPORT";
+
+            // Tablo sütun başlıklarını ve döküm tablosunu güncelle
+            TabloBasliklariniGuncelle();
+            if (dgvDokum.DataSource != null)
+                BtnDokumAl_Click(null, null);
+
+            this.Refresh();
+        }
+
+        private void TabloBasliklariniGuncelle()
+        {
+            bool tr = (aktifDil == "TR");
+
+            if (dgvOgrenciler.Columns.Contains("OgrenciNo"))
+            {
+                dgvOgrenciler.Columns["OgrenciNo"].HeaderText = tr ? "Öğrenci No" : "Student ID";
+                dgvOgrenciler.Columns["AdSoyad"].HeaderText = tr ? "Adı Soyadı" : "Full Name";
+                dgvOgrenciler.Columns["Bolum"].HeaderText = tr ? "Bölüm" : "Department";
+            }
+
+            if (dgvDersler.Columns.Contains("DersKodu"))
+            {
+                dgvDersler.Columns["DersKodu"].HeaderText = tr ? "Ders Kodu" : "Course Code";
+                dgvDersler.Columns["DersAdi"].HeaderText = tr ? "Ders Adı" : "Course Name";
+                dgvDersler.Columns["Kredi"].HeaderText = tr ? "Kredi" : "Credits";
+            }
+
+            if (dgvKayitlar.Columns.Contains("OgrenciNo"))
+            {
+                dgvKayitlar.Columns["OgrenciNo"].HeaderText = tr ? "Öğrenci No" : "Student ID";
+                dgvKayitlar.Columns["Ogrenci"].HeaderText = tr ? "Öğrenci" : "Student";
+                dgvKayitlar.Columns["DersKodu"].HeaderText = tr ? "Ders Kodu" : "Course Code";
+                dgvKayitlar.Columns["Ders"].HeaderText = tr ? "Ders" : "Course";
+                dgvKayitlar.Columns["Kredi"].HeaderText = tr ? "Kredi" : "Credits";
+            }
         }
 
         private DataGridView TabloStiliOlustur(Point konum, Size boyut)
@@ -249,13 +376,15 @@ namespace gtr4
                 daKayit.Fill(dtKayit);
                 dgvKayitlar.DataSource = dtKayit;
             }
+            TabloBasliklariniGuncelle();
         }
 
         private void BtnOgrEkle_Click(object sender, EventArgs e)
         {
+            bool tr = (aktifDil == "TR");
             if (string.IsNullOrWhiteSpace(txtOgrNo.Text) || string.IsNullOrWhiteSpace(txtOgrAd.Text))
             {
-                MaterialMessageBox.Show("Öğrenci No ve Ad Soyad boş bırakılamaz.", "Uyarı");
+                MaterialMessageBox.Show(tr ? "Öğrenci No ve Ad Soyad boş bırakılamaz." : "Student ID and Full Name cannot be empty.", tr ? "Uyarı" : "Warning");
                 return;
             }
             using (var baglanti = new SQLiteConnection(dbYolu))
@@ -273,7 +402,8 @@ namespace gtr4
 
         private void BtnOgrGuncelle_Click(object sender, EventArgs e)
         {
-            if (seciliOgrId == 0) { MaterialMessageBox.Show("Listeden öğrenci seçin.", "Uyarı"); return; }
+            bool tr = (aktifDil == "TR");
+            if (seciliOgrId == 0) { MaterialMessageBox.Show(tr ? "Listeden öğrenci seçin." : "Select a student from the list.", tr ? "Uyarı" : "Warning"); return; }
             using (var baglanti = new SQLiteConnection(dbYolu))
             {
                 baglanti.Open();
@@ -290,7 +420,8 @@ namespace gtr4
 
         private void BtnOgrSil_Click(object sender, EventArgs e)
         {
-            if (seciliOgrId == 0) { MaterialMessageBox.Show("Listeden öğrenci seçin.", "Uyarı"); return; }
+            bool tr = (aktifDil == "TR");
+            if (seciliOgrId == 0) { MaterialMessageBox.Show(tr ? "Listeden öğrenci seçin." : "Select a student from the list.", tr ? "Uyarı" : "Warning"); return; }
             using (var baglanti = new SQLiteConnection(dbYolu))
             {
                 baglanti.Open();
@@ -304,9 +435,10 @@ namespace gtr4
 
         private void BtnDersEkle_Click(object sender, EventArgs e)
         {
+            bool tr = (aktifDil == "TR");
             if (string.IsNullOrWhiteSpace(txtDersKodu.Text) || string.IsNullOrWhiteSpace(txtDersAdi.Text) || !int.TryParse(txtDersKredi.Text, out int kredi))
             {
-                MaterialMessageBox.Show("Ders bilgilerini doğru giriniz (Kredi sayı olmalıdır).", "Uyarı");
+                MaterialMessageBox.Show(tr ? "Ders bilgilerini doğru giriniz (Kredi sayı olmalıdır)." : "Enter valid course details (Credits must be a number).", tr ? "Uyarı" : "Warning");
                 return;
             }
             using (var baglanti = new SQLiteConnection(dbYolu))
@@ -324,9 +456,10 @@ namespace gtr4
 
         private void BtnDersGuncelle_Click(object sender, EventArgs e)
         {
+            bool tr = (aktifDil == "TR");
             if (seciliDersId == 0 || !int.TryParse(txtDersKredi.Text, out int kredi))
             {
-                MaterialMessageBox.Show("Listeden ders seçin ve krediyi sayı olarak girin.", "Uyarı");
+                MaterialMessageBox.Show(tr ? "Listeden ders seçin ve krediyi sayı olarak girin." : "Select a course and enter credits as a number.", tr ? "Uyarı" : "Warning");
                 return;
             }
             using (var baglanti = new SQLiteConnection(dbYolu))
@@ -345,7 +478,8 @@ namespace gtr4
 
         private void BtnDersSil_Click(object sender, EventArgs e)
         {
-            if (seciliDersId == 0) { MaterialMessageBox.Show("Listeden ders seçin.", "Uyarı"); return; }
+            bool tr = (aktifDil == "TR");
+            if (seciliDersId == 0) { MaterialMessageBox.Show(tr ? "Listeden ders seçin." : "Select a course from the list.", tr ? "Uyarı" : "Warning"); return; }
             using (var baglanti = new SQLiteConnection(dbYolu))
             {
                 baglanti.Open();
@@ -359,9 +493,10 @@ namespace gtr4
 
         private void BtnDersKaydet_Click(object sender, EventArgs e)
         {
+            bool tr = (aktifDil == "TR");
             if (cmbKayitOgrenci.SelectedValue == null || cmbKayitDers.SelectedValue == null)
             {
-                MaterialMessageBox.Show("Önce öğrenci ve ders eklemelisiniz.", "Uyarı");
+                MaterialMessageBox.Show(tr ? "Önce öğrenci ve ders eklemelisiniz." : "You must add a student and a course first.", tr ? "Uyarı" : "Warning");
                 return;
             }
             int ogrId = Convert.ToInt32(cmbKayitOgrenci.SelectedValue);
@@ -375,7 +510,7 @@ namespace gtr4
                 kontrol.Parameters.AddWithValue("@d", dersId);
                 if (Convert.ToInt32(kontrol.ExecuteScalar()) > 0)
                 {
-                    MaterialMessageBox.Show("Bu öğrenci bu derse zaten kayıtlı!", "Uyarı");
+                    MaterialMessageBox.Show(tr ? "Bu öğrenci bu derse zaten kayıtlı!" : "This student is already enrolled in this course!", tr ? "Uyarı" : "Warning");
                     return;
                 }
 
@@ -385,12 +520,13 @@ namespace gtr4
                 cmd.ExecuteNonQuery();
             }
             TumVerileriYenile();
-            MaterialMessageBox.Show("Ders kaydı tamamlandı.", "Bilgi");
+            MaterialMessageBox.Show(tr ? "Ders kaydı tamamlandı." : "Course enrollment completed.", tr ? "Bilgi" : "Info");
         }
 
         private void BtnKayitSil_Click(object sender, EventArgs e)
         {
-            if (dgvKayitlar.SelectedRows.Count == 0) { MaterialMessageBox.Show("Silinecek kaydı tablodan seçin.", "Uyarı"); return; }
+            bool tr = (aktifDil == "TR");
+            if (dgvKayitlar.SelectedRows.Count == 0) { MaterialMessageBox.Show(tr ? "Silinecek kaydı tablodan seçin." : "Select the record to delete from the table.", tr ? "Uyarı" : "Warning"); return; }
             int kayitId = Convert.ToInt32(dgvKayitlar.SelectedRows[0].Cells["Id"].Value);
 
             using (var baglanti = new SQLiteConnection(dbYolu))
@@ -405,6 +541,7 @@ namespace gtr4
 
         private void BtnDokumAl_Click(object sender, EventArgs e)
         {
+            bool tr = (aktifDil == "TR");
             using (var baglanti = new SQLiteConnection(dbYolu))
             {
                 string sorgu = "";
@@ -412,22 +549,31 @@ namespace gtr4
 
                 if (cmbDokumTuru.SelectedIndex == 0)
                 {
-                    sorgu = "SELECT OgrenciNo AS [Öğrenci No], AdSoyad AS [Adı Soyadı], Bolum AS [Bölüm] FROM Ogrenciler";
+                    sorgu = tr
+                        ? "SELECT OgrenciNo AS [Öğrenci No], AdSoyad AS [Adı Soyadı], Bolum AS [Bölüm] FROM Ogrenciler"
+                        : "SELECT OgrenciNo AS [Student ID], AdSoyad AS [Full Name], Bolum AS [Department] FROM Ogrenciler";
                 }
                 else if (cmbDokumTuru.SelectedIndex == 1)
                 {
                     if (cmbDokumOgrenciSec.SelectedValue == null) return;
-                    sorgu = @"
-                        SELECT o.OgrenciNo AS [Öğrenci No], o.AdSoyad AS [Öğrenci], d.DersKodu AS [Ders Kodu], d.DersAdi AS [Ders Adı], d.Kredi
-                        FROM DersKayitlari dk
-                        JOIN Ogrenciler o ON dk.OgrenciId = o.Id
-                        JOIN Dersler d ON dk.DersId = d.Id
-                        WHERE o.Id = @ogrId";
+                    sorgu = tr
+                        ? @"SELECT o.OgrenciNo AS [Öğrenci No], o.AdSoyad AS [Öğrenci], d.DersKodu AS [Ders Kodu], d.DersAdi AS [Ders Adı], d.Kredi
+                            FROM DersKayitlari dk
+                            JOIN Ogrenciler o ON dk.OgrenciId = o.Id
+                            JOIN Dersler d ON dk.DersId = d.Id
+                            WHERE o.Id = @ogrId"
+                        : @"SELECT o.OgrenciNo AS [Student ID], o.AdSoyad AS [Student], d.DersKodu AS [Course Code], d.DersAdi AS [Course Name], d.Kredi AS [Credits]
+                            FROM DersKayitlari dk
+                            JOIN Ogrenciler o ON dk.OgrenciId = o.Id
+                            JOIN Dersler d ON dk.DersId = d.Id
+                            WHERE o.Id = @ogrId";
                     cmd.Parameters.AddWithValue("@ogrId", Convert.ToInt32(cmbDokumOgrenciSec.SelectedValue));
                 }
                 else if (cmbDokumTuru.SelectedIndex == 2)
                 {
-                    sorgu = "SELECT DersKodu AS [Ders Kodu], DersAdi AS [Ders Adı], Kredi FROM Dersler";
+                    sorgu = tr
+                        ? "SELECT DersKodu AS [Ders Kodu], DersAdi AS [Ders Adı], Kredi FROM Dersler"
+                        : "SELECT DersKodu AS [Course Code], DersAdi AS [Course Name], Kredi AS [Credits] FROM Dersler";
                 }
 
                 cmd.CommandText = sorgu;
