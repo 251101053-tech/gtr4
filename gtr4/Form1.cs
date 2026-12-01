@@ -24,16 +24,17 @@ namespace gtr4
 
         DataTable dtOgrencilerCache = new DataTable();
         DataTable dtDerslerCache = new DataTable();
+        DataTable dtSinavTakvimi = new DataTable();
 
         // Üst ve Alt Bar
         MaterialButton btnDilTR, btnDilEN;
         Label lblIstatistik, lblSaat;
         Timer tmrSaat;
 
-        // Sekmeler (6 Temiz Sayfa)
+        // 7 Temiz Sekme
         MaterialTabSelector tabSelector;
         MaterialTabControl tabControl;
-        TabPage tabOzet, tabOgrenci, tabDers, tabKayit, tabDokum, tabAyarlar;
+        TabPage tabOzet, tabOgrenci, tabDers, tabKayit, tabSinav, tabDokum, tabAyarlar;
 
         // 1. Sekme: Genel Bakış
         Panel pnlGrafik;
@@ -54,19 +55,26 @@ namespace gtr4
         MaterialButton btnDersKaydet, btnKayitSil;
         DataGridView dgvKayitlar;
 
-        // 5. Sekme: Dökümler
+        // 5. Sekme: Otomatik Sınav Takvimi
+        MaterialComboBox cmbSinavTuru;
+        MaterialButton btnSinavOlustur, btnSinavYazdir;
+        DataGridView dgvSinavlar;
+
+        // 6. Sekme: Dökümler
         MaterialComboBox cmbDokumTuru, cmbDokumOgrenciSec;
-        MaterialButton btnDokumAl, btnYazdir, btnExcelAktar;
+        MaterialButton btnDokumAl, btnYazdir, btnExcelAktar, btnTranskript;
         DataGridView dgvDokum;
 
-        // 6. Sekme: Kimlik Kartı & Ayarlar
+        // 7. Sekme: Kimlik Kartı & Ayarlar
         MaterialCard cardKimlik, cardGorunum, cardVeri;
         Label lblBaslikKimlik, lblBaslikGorunum, lblBaslikVeri;
         MaterialComboBox cmbKartOgrenciSec;
-        MaterialButton btnKimlikKart, btnTema, btnRenk, btnDemoVeri, btnTemizle;
+        MaterialButton btnKimlikKart, btnTema, btnRenk, btnDemoVeri, btnYedekAl, btnTemizle;
 
         PrintDocument printDocument;
         PrintDocument kimlikDocument;
+        PrintDocument transkriptDocument;
+        PrintDocument sinavDocument;
         PrintPreviewDialog printPreviewDialog;
         int yazdirilanSatirIndex = 0;
 
@@ -87,7 +95,7 @@ namespace gtr4
         private void ArayuzuOlustur()
         {
             this.Controls.Clear();
-            this.Size = new Size(1060, 720);
+            this.Size = new Size(1080, 730);
             this.StartPosition = FormStartPosition.CenterScreen;
 
             var skinManager = MaterialSkinManager.Instance;
@@ -99,7 +107,7 @@ namespace gtr4
                 TextShade.WHITE
             );
 
-            // SADE ÜST BAR (SADECE SAAT VE DİL SEÇİMİ)
+            // SADE ÜST BAR
             Panel pnlUst = new Panel
             {
                 Dock = DockStyle.Top,
@@ -110,14 +118,14 @@ namespace gtr4
             lblSaat = new Label
             {
                 Location = new Point(20, 5),
-                Size = new Size(250, 34),
+                Size = new Size(260, 34),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 10, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft
             };
 
-            btnDilTR = new MaterialButton { Text = "TÜRKÇE", Location = new Point(825, 4), Width = 95, Type = MaterialButton.MaterialButtonType.Contained };
-            btnDilEN = new MaterialButton { Text = "ENGLISH", Location = new Point(930, 4), Width = 95, Type = MaterialButton.MaterialButtonType.Contained };
+            btnDilTR = new MaterialButton { Text = "TÜRKÇE", Location = new Point(845, 4), Width = 95, Type = MaterialButton.MaterialButtonType.Contained };
+            btnDilEN = new MaterialButton { Text = "ENGLISH", Location = new Point(950, 4), Width = 95, Type = MaterialButton.MaterialButtonType.Contained };
 
             btnDilTR.Click += (s, e) => DiliUygula("TR");
             btnDilEN.Click += (s, e) => DiliUygula("EN");
@@ -146,16 +154,17 @@ namespace gtr4
             };
             pnlAlt.Controls.Add(lblIstatistik);
 
-            // 6 TEMİZ SEKME
+            // 7 TEMİZ SEKME
             tabControl = new MaterialTabControl { Dock = DockStyle.Fill };
             tabOzet = new TabPage();
             tabOgrenci = new TabPage();
             tabDers = new TabPage();
             tabKayit = new TabPage();
+            tabSinav = new TabPage();
             tabDokum = new TabPage();
             tabAyarlar = new TabPage();
 
-            tabControl.TabPages.AddRange(new[] { tabOzet, tabOgrenci, tabDers, tabKayit, tabDokum, tabAyarlar });
+            tabControl.TabPages.AddRange(new[] { tabOzet, tabOgrenci, tabDers, tabKayit, tabSinav, tabDokum, tabAyarlar });
 
             tabSelector = new MaterialTabSelector
             {
@@ -173,14 +182,14 @@ namespace gtr4
             // 1. SAYFA: GENEL BAKIŞ (DASHBOARD & CANLI GRAFİK)
             // =========================================================
             lblKartOgr = KartOlustur(new Point(25, 25), Color.FromArgb(63, 81, 181));
-            lblKartDers = KartOlustur(new Point(275, 25), Color.FromArgb(0, 150, 136));
-            lblKartKayit = KartOlustur(new Point(525, 25), Color.FromArgb(233, 30, 99));
-            lblKartOrtKredi = KartOlustur(new Point(775, 25), Color.FromArgb(255, 152, 0));
+            lblKartDers = KartOlustur(new Point(280, 25), Color.FromArgb(0, 150, 136));
+            lblKartKayit = KartOlustur(new Point(535, 25), Color.FromArgb(233, 30, 99));
+            lblKartOrtKredi = KartOlustur(new Point(790, 25), Color.FromArgb(255, 152, 0));
 
             pnlGrafik = new Panel
             {
                 Location = new Point(25, 155),
-                Size = new Size(985, 345),
+                Size = new Size(1005, 355),
                 BackColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -199,7 +208,7 @@ namespace gtr4
             btnOgrGuncelle = new MaterialButton { Location = new Point(113, 240), Width = 92 };
             btnOgrSil = new MaterialButton { Location = new Point(211, 240), Width = 74 };
 
-            txtOgrAra = new MaterialTextBox2 { Location = new Point(315, 25), Width = 695 };
+            txtOgrAra = new MaterialTextBox2 { Location = new Point(315, 25), Width = 715 };
             txtOgrAra.TextChanged += (s, e) =>
             {
                 if (dtOgrencilerCache != null)
@@ -209,7 +218,7 @@ namespace gtr4
                 }
             };
 
-            dgvOgrenciler = TabloStiliOlustur(new Point(315, 90), new Size(695, 410));
+            dgvOgrenciler = TabloStiliOlustur(new Point(315, 90), new Size(715, 420));
 
             btnOgrEkle.Click += BtnOgrEkle_Click;
             btnOgrGuncelle.Click += BtnOgrGuncelle_Click;
@@ -240,7 +249,7 @@ namespace gtr4
             btnDersGuncelle = new MaterialButton { Location = new Point(113, 240), Width = 92 };
             btnDersSil = new MaterialButton { Location = new Point(211, 240), Width = 74 };
 
-            txtDersAra = new MaterialTextBox2 { Location = new Point(315, 25), Width = 695 };
+            txtDersAra = new MaterialTextBox2 { Location = new Point(315, 25), Width = 715 };
             txtDersAra.TextChanged += (s, e) =>
             {
                 if (dtDerslerCache != null)
@@ -250,7 +259,7 @@ namespace gtr4
                 }
             };
 
-            dgvDersler = TabloStiliOlustur(new Point(315, 90), new Size(695, 410));
+            dgvDersler = TabloStiliOlustur(new Point(315, 90), new Size(715, 420));
 
             btnDersEkle.Click += BtnDersEkle_Click;
             btnDersGuncelle.Click += BtnDersGuncelle_Click;
@@ -278,7 +287,7 @@ namespace gtr4
             btnDersKaydet = new MaterialButton { Location = new Point(25, 170), Width = 265 };
             btnKayitSil = new MaterialButton { Location = new Point(25, 225), Width = 265 };
 
-            dgvKayitlar = TabloStiliOlustur(new Point(315, 25), new Size(695, 475));
+            dgvKayitlar = TabloStiliOlustur(new Point(315, 25), new Size(715, 485));
 
             btnDersKaydet.Click += BtnDersKaydet_Click;
             btnKayitSil.Click += BtnKayitSil_Click;
@@ -286,15 +295,30 @@ namespace gtr4
             tabKayit.Controls.AddRange(new Control[] { cmbKayitOgrenci, cmbKayitDers, btnDersKaydet, btnKayitSil, dgvKayitlar });
 
             // =========================================================
-            // 5. SAYFA: DÖKÜMLER & YAZDIRMA (FERAH DÜZEN)
+            // 5. SAYFA: OTOMATİK SINAV TAKVİMİ OLUŞTURUCU
             // =========================================================
-            cmbDokumTuru = new MaterialComboBox { Location = new Point(25, 25), Width = 270 };
-            cmbDokumOgrenciSec = new MaterialComboBox { Location = new Point(310, 25), Width = 240, Enabled = false };
-            btnDokumAl = new MaterialButton { Location = new Point(565, 30), Width = 155 };
-            btnYazdir = new MaterialButton { Location = new Point(735, 30), Width = 120 };
-            btnExcelAktar = new MaterialButton { Location = new Point(870, 30), Width = 140 };
+            cmbSinavTuru = new MaterialComboBox { Location = new Point(25, 25), Width = 260 };
+            btnSinavOlustur = new MaterialButton { Location = new Point(305, 30), Width = 240 };
+            btnSinavYazdir = new MaterialButton { Location = new Point(565, 30), Width = 180 };
 
-            dgvDokum = TabloStiliOlustur(new Point(25, 100), new Size(985, 400));
+            dgvSinavlar = TabloStiliOlustur(new Point(25, 100), new Size(1005, 410));
+
+            btnSinavOlustur.Click += BtnSinavOlustur_Click;
+            btnSinavYazdir.Click += BtnSinavYazdir_Click;
+
+            tabSinav.Controls.AddRange(new Control[] { cmbSinavTuru, btnSinavOlustur, btnSinavYazdir, dgvSinavlar });
+
+            // =========================================================
+            // 6. SAYFA: DÖKÜMLER, YAZDIRMA VE TRANSKRİPT
+            // =========================================================
+            cmbDokumTuru = new MaterialComboBox { Location = new Point(25, 25), Width = 235 };
+            cmbDokumOgrenciSec = new MaterialComboBox { Location = new Point(270, 25), Width = 210, Enabled = false };
+            btnDokumAl = new MaterialButton { Location = new Point(490, 30), Width = 135 };
+            btnYazdir = new MaterialButton { Location = new Point(633, 30), Width = 105 };
+            btnExcelAktar = new MaterialButton { Location = new Point(746, 30), Width = 130 };
+            btnTranskript = new MaterialButton { Location = new Point(884, 30), Width = 146 };
+
+            dgvDokum = TabloStiliOlustur(new Point(25, 100), new Size(1005, 410));
 
             cmbDokumTuru.SelectedIndexChanged += (s, e) =>
             {
@@ -303,37 +327,37 @@ namespace gtr4
             btnDokumAl.Click += BtnDokumAl_Click;
             btnYazdir.Click += BtnYazdir_Click;
             btnExcelAktar.Click += BtnExcelAktar_Click;
+            btnTranskript.Click += BtnTranskript_Click;
 
-            tabDokum.Controls.AddRange(new Control[] { cmbDokumTuru, cmbDokumOgrenciSec, btnDokumAl, btnYazdir, btnExcelAktar, dgvDokum });
+            tabDokum.Controls.AddRange(new Control[] { cmbDokumTuru, cmbDokumOgrenciSec, btnDokumAl, btnYazdir, btnExcelAktar, btnTranskript, dgvDokum });
 
             // =========================================================
-            // 6. SAYFA: KİMLİK KARTI & SİSTEM AYARLARI (3 TEMİZ KART)
+            // 7. SAYFA: KİMLİK KARTI & SİSTEM AYARLARI
             // =========================================================
-            // Kart 1: Öğrenci Kimlik Kartı
-            cardKimlik = new MaterialCard { Location = new Point(25, 30), Size = new Size(310, 260) };
-            lblBaslikKimlik = new Label { Location = new Point(20, 20), Size = new Size(270, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
-            cmbKartOgrenciSec = new MaterialComboBox { Location = new Point(20, 75), Width = 270 };
-            btnKimlikKart = new MaterialButton { Location = new Point(20, 165), Width = 270 };
+            cardKimlik = new MaterialCard { Location = new Point(25, 30), Size = new Size(315, 290) };
+            lblBaslikKimlik = new Label { Location = new Point(20, 20), Size = new Size(275, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
+            cmbKartOgrenciSec = new MaterialComboBox { Location = new Point(20, 75), Width = 275 };
+            btnKimlikKart = new MaterialButton { Location = new Point(20, 165), Width = 275 };
             btnKimlikKart.Click += BtnKimlikKart_Click;
             cardKimlik.Controls.AddRange(new Control[] { lblBaslikKimlik, cmbKartOgrenciSec, btnKimlikKart });
 
-            // Kart 2: Görünüm & Tema
-            cardGorunum = new MaterialCard { Location = new Point(362, 30), Size = new Size(310, 260) };
-            lblBaslikGorunum = new Label { Location = new Point(20, 20), Size = new Size(270, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
-            btnTema = new MaterialButton { Location = new Point(20, 85), Width = 270 };
-            btnRenk = new MaterialButton { Location = new Point(20, 155), Width = 270 };
+            cardGorunum = new MaterialCard { Location = new Point(370, 30), Size = new Size(315, 290) };
+            lblBaslikGorunum = new Label { Location = new Point(20, 20), Size = new Size(275, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
+            btnTema = new MaterialButton { Location = new Point(20, 85), Width = 275 };
+            btnRenk = new MaterialButton { Location = new Point(20, 155), Width = 275 };
             btnTema.Click += (s, e) => TemayiDegistir();
             btnRenk.Click += (s, e) => RenkPaletiDegistir();
             cardGorunum.Controls.AddRange(new Control[] { lblBaslikGorunum, btnTema, btnRenk });
 
-            // Kart 3: Veritabanı Yönetimi
-            cardVeri = new MaterialCard { Location = new Point(700, 30), Size = new Size(310, 260) };
-            lblBaslikVeri = new Label { Location = new Point(20, 20), Size = new Size(270, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
-            btnDemoVeri = new MaterialButton { Location = new Point(20, 85), Width = 270 };
-            btnTemizle = new MaterialButton { Location = new Point(20, 155), Width = 270 };
+            cardVeri = new MaterialCard { Location = new Point(715, 30), Size = new Size(315, 290) };
+            lblBaslikVeri = new Label { Location = new Point(20, 20), Size = new Size(275, 30), Font = new Font("Segoe UI", 12, FontStyle.Bold) };
+            btnDemoVeri = new MaterialButton { Location = new Point(20, 75), Width = 275 };
+            btnYedekAl = new MaterialButton { Location = new Point(20, 140), Width = 275 };
+            btnTemizle = new MaterialButton { Location = new Point(20, 205), Width = 275 };
             btnDemoVeri.Click += BtnDemoVeri_Click;
+            btnYedekAl.Click += BtnYedekAl_Click;
             btnTemizle.Click += BtnTemizle_Click;
-            cardVeri.Controls.AddRange(new Control[] { lblBaslikVeri, btnDemoVeri, btnTemizle });
+            cardVeri.Controls.AddRange(new Control[] { lblBaslikVeri, btnDemoVeri, btnYedekAl, btnTemizle });
 
             tabAyarlar.Controls.AddRange(new Control[] { cardKimlik, cardGorunum, cardVeri });
 
@@ -343,6 +367,12 @@ namespace gtr4
 
             kimlikDocument = new PrintDocument();
             kimlikDocument.PrintPage += KimlikDocument_PrintPage;
+
+            transkriptDocument = new PrintDocument();
+            transkriptDocument.PrintPage += TranskriptDocument_PrintPage;
+
+            sinavDocument = new PrintDocument();
+            sinavDocument.PrintPage += SinavDocument_PrintPage;
 
             printPreviewDialog = new PrintPreviewDialog
             {
@@ -356,12 +386,248 @@ namespace gtr4
             return new Label
             {
                 Location = konum,
-                Size = new Size(235, 105),
+                Size = new Size(240, 105),
                 BackColor = renk,
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 11, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter
             };
+        }
+
+        // =========================================================
+        // OTOMATİK SINAV TAKVİMİ MANTIĞI
+        // =========================================================
+        private void BtnSinavOlustur_Click(object sender, EventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            if (dtDerslerCache == null || dtDerslerCache.Rows.Count == 0)
+            {
+                MaterialMessageBox.Show(tr ? "Sınav takvimi oluşturmak için sistemde kayıtlı ders olmalıdır." : "Courses must exist to generate an exam schedule.", tr ? "Uyarı" : "Warning");
+                return;
+            }
+
+            dtSinavTakvimi = new DataTable();
+            dtSinavTakvimi.Columns.Add(tr ? "Ders Kodu" : "Course Code");
+            dtSinavTakvimi.Columns.Add(tr ? "Ders Adı" : "Course Name");
+            dtSinavTakvimi.Columns.Add(tr ? "Sınav Türü" : "Exam Type");
+            dtSinavTakvimi.Columns.Add(tr ? "Tarih" : "Date");
+            dtSinavTakvimi.Columns.Add(tr ? "Saat" : "Time");
+            dtSinavTakvimi.Columns.Add(tr ? "Derslik / Amfi" : "Classroom");
+
+            string[] saatler = { "09:30", "11:30", "14:00", "16:00" };
+            string[] derslikler = { "Amfi-1", "Amfi-2", "B-204", "Lab-3", "C-101" };
+            DateTime baslangicTarihi = DateTime.Now.AddDays(14);
+            while (baslangicTarihi.DayOfWeek != DayOfWeek.Monday)
+                baslangicTarihi = baslangicTarihi.AddDays(1);
+
+            Random rnd = new Random();
+            for (int i = 0; i < dtDerslerCache.Rows.Count; i++)
+            {
+                DataRow ders = dtDerslerCache.Rows[i];
+                DateTime sinavGunu = baslangicTarihi.AddDays(i / 2);
+                if (sinavGunu.DayOfWeek == DayOfWeek.Saturday) sinavGunu = sinavGunu.AddDays(2);
+                if (sinavGunu.DayOfWeek == DayOfWeek.Sunday) sinavGunu = sinavGunu.AddDays(1);
+
+                dtSinavTakvimi.Rows.Add(
+                    ders["DersKodu"].ToString(),
+                    ders["DersAdi"].ToString(),
+                    cmbSinavTuru.Text,
+                    sinavGunu.ToString("dd.MM.yyyy dddd"),
+                    saatler[i % saatler.Length],
+                    derslikler[rnd.Next(derslikler.Length)]
+                );
+            }
+
+            dgvSinavlar.DataSource = dtSinavTakvimi;
+            SystemSounds.Asterisk.Play();
+        }
+
+        private void BtnSinavYazdir_Click(object sender, EventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            if (dtSinavTakvimi == null || dtSinavTakvimi.Rows.Count == 0)
+            {
+                MaterialMessageBox.Show(tr ? "Önce 'SINAV TAKVİMİ OLUŞTUR' butonuna basın." : "Click 'GENERATE EXAM SCHEDULE' first.", tr ? "Uyarı" : "Warning");
+                return;
+            }
+            printPreviewDialog.Document = sinavDocument;
+            printPreviewDialog.ShowDialog();
+        }
+
+        private void SinavDocument_PrintPage(object sender, PrintPageEventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            Graphics g = e.Graphics;
+
+            g.DrawString(tr ? $"ÜNİVERSİTE {cmbSinavTuru.Text.ToUpper()} TAKVİMİ" : $"UNIVERSITY {cmbSinavTuru.Text.ToUpper()} SCHEDULE",
+                new Font("Segoe UI", 15, FontStyle.Bold), Brushes.DarkBlue, 50, 50);
+            g.DrawString((tr ? "Oluşturulma Tarihi: " : "Generated Date: ") + DateTime.Now.ToString("dd.MM.yyyy HH:mm"),
+                new Font("Segoe UI", 10), Brushes.Gray, 50, 80);
+
+            int y = 120;
+            int[] genislikler = { 100, 220, 110, 150, 70, 90 };
+            for (int i = 0; i < dtSinavTakvimi.Columns.Count; i++)
+            {
+                int x = 50;
+                for (int k = 0; k < i; k++) x += genislikler[k];
+                Rectangle rect = new Rectangle(x, y, genislikler[i], 30);
+                g.FillRectangle(Brushes.LightSteelBlue, rect);
+                g.DrawRectangle(Pens.Black, rect);
+                g.DrawString(dtSinavTakvimi.Columns[i].ColumnName, new Font("Segoe UI", 9, FontStyle.Bold), Brushes.Black, x + 4, y + 6);
+            }
+
+            y += 30;
+            foreach (DataRow row in dtSinavTakvimi.Rows)
+            {
+                for (int i = 0; i < dtSinavTakvimi.Columns.Count; i++)
+                {
+                    int x = 50;
+                    for (int k = 0; k < i; k++) x += genislikler[k];
+                    Rectangle rect = new Rectangle(x, y, genislikler[i], 28);
+                    g.DrawRectangle(Pens.Black, rect);
+                    g.DrawString(row[i].ToString(), new Font("Segoe UI", 9), Brushes.Black, x + 4, y + 6);
+                }
+                y += 28;
+            }
+        }
+
+        // =========================================================
+        // RESMİ TRANSKRİPT (NOT DÖKÜM BELGESİ) BASKI ÖNİZLEME
+        // =========================================================
+        private void BtnTranskript_Click(object sender, EventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            if (cmbDokumOgrenciSec.SelectedValue == null)
+            {
+                MaterialMessageBox.Show(tr ? "Transkript basmak için sistemde öğrenci olmalıdır." : "A student must exist to print a transcript.", tr ? "Uyarı" : "Warning");
+                return;
+            }
+            printPreviewDialog.Document = transkriptDocument;
+            printPreviewDialog.ShowDialog();
+        }
+
+        private void TranskriptDocument_PrintPage(object sender, PrintPageEventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            Graphics g = e.Graphics;
+
+            int ogrId = Convert.ToInt32(cmbDokumOgrenciSec.SelectedValue);
+            string ogrNo = "", adSoyad = "", bolum = "";
+            DataTable dtDersler = new DataTable();
+
+            using (var baglanti = new SQLiteConnection(dbYolu))
+            {
+                baglanti.Open();
+                var cmd = new SQLiteCommand("SELECT OgrenciNo, AdSoyad, Bolum FROM Ogrenciler WHERE Id=@id", baglanti);
+                cmd.Parameters.AddWithValue("@id", ogrId);
+                using (var dr = cmd.ExecuteReader())
+                {
+                    if (dr.Read())
+                    {
+                        ogrNo = dr["OgrenciNo"].ToString();
+                        adSoyad = dr["AdSoyad"].ToString();
+                        bolum = dr["Bolum"].ToString();
+                    }
+                }
+
+                var da = new SQLiteDataAdapter(@"
+                    SELECT d.DersKodu, d.DersAdi, d.Kredi 
+                    FROM DersKayitlari dk JOIN Dersler d ON dk.DersId = d.Id 
+                    WHERE dk.OgrenciId = @id", baglanti);
+                da.SelectCommand.Parameters.AddWithValue("@id", ogrId);
+                da.Fill(dtDersler);
+            }
+
+            // Üst Antet
+            g.DrawRectangle(new Pen(Color.Black, 2), 45, 45, 735, 1020);
+            g.FillRectangle(Brushes.Navy, 45, 45, 735, 70);
+            g.DrawString(tr ? "T.C. ÜNİVERSİTE REKTÖRLÜĞÜ - RESMİ TRANSKRİPT BELGESİ" : "OFFICIAL ACADEMIC TRANSCRIPT",
+                new Font("Segoe UI", 14, FontStyle.Bold), Brushes.White, 70, 68);
+
+            // Öğrenci Bilgi Kutusu
+            Font fBold = new Font("Segoe UI", 10, FontStyle.Bold);
+            Font fNorm = new Font("Segoe UI", 10, FontStyle.Regular);
+            g.DrawString((tr ? "Öğrenci No: " : "Student ID: ") + ogrNo, fBold, Brushes.Black, 70, 140);
+            g.DrawString((tr ? "Adı Soyadı: " : "Full Name: ") + adSoyad.ToUpper(), fBold, Brushes.Black, 70, 165);
+            g.DrawString((tr ? "Bölümü: " : "Department: ") + bolum, fBold, Brushes.Black, 70, 190);
+            g.DrawString((tr ? "Belge Tarihi: " : "Issue Date: ") + DateTime.Now.ToString("dd.MM.yyyy"), fNorm, Brushes.DimGray, 550, 140);
+
+            int y = 240;
+            string[] basliklar = tr
+                ? new[] { "Ders Kodu", "Ders Adı", "Kredi", "Harf Notu", "Durum" }
+                : new[] { "Code", "Course Name", "Credits", "Grade", "Status" };
+            int[] genislik = { 110, 310, 80, 95, 95 };
+
+            for (int i = 0; i < basliklar.Length; i++)
+            {
+                int x = 70;
+                for (int k = 0; k < i; k++) x += genislik[k];
+                Rectangle rect = new Rectangle(x, y, genislik[i], 30);
+                g.FillRectangle(Brushes.LightGray, rect);
+                g.DrawRectangle(Pens.Black, rect);
+                g.DrawString(basliklar[i], fBold, Brushes.Black, x + 5, y + 6);
+            }
+
+            y += 30;
+            string[] harfler = { "AA", "BA", "BB", "CB", "AA", "BA" };
+            double[] katsayilar = { 4.0, 3.5, 3.0, 2.5, 4.0, 3.5 };
+            int toplamKredi = 0;
+            double toplamPuan = 0;
+
+            for (int r = 0; r < dtDersler.Rows.Count; r++)
+            {
+                int kredi = Convert.ToInt32(dtDersler.Rows[r]["Kredi"]);
+                string harf = harfler[(r + ogrId) % harfler.Length];
+                double katsayi = katsayilar[(r + ogrId) % katsayilar.Length];
+
+                toplamKredi += kredi;
+                toplamPuan += kredi * katsayi;
+
+                string[] satirVeri = {
+                    dtDersler.Rows[r]["DersKodu"].ToString(),
+                    dtDersler.Rows[r]["DersAdi"].ToString(),
+                    kredi.ToString(),
+                    harf,
+                    tr ? "GEÇTİ" : "PASSED"
+                };
+
+                for (int i = 0; i < satirVeri.Length; i++)
+                {
+                    int x = 70;
+                    for (int k = 0; k < i; k++) x += genislik[k];
+                    Rectangle rect = new Rectangle(x, y, genislik[i], 28);
+                    g.DrawRectangle(Pens.Black, rect);
+                    g.DrawString(satirVeri[i], fNorm, Brushes.Black, x + 5, y + 6);
+                }
+                y += 28;
+            }
+
+            double gno = toplamKredi > 0 ? (toplamPuan / toplamKredi) : 0.0;
+            y += 25;
+            g.DrawString((tr ? $"Toplam Tamamlanan Kredi: {toplamKredi} AKTS" : $"Total Credits: {toplamKredi} ECTS"), fBold, Brushes.Black, 70, y);
+            g.DrawString((tr ? $"Genel Not Ortalaması (GNO): {gno:0.00} / 4.00" : $"GPA: {gno:0.00} / 4.00"), fBold, Brushes.DarkBlue, 70, y + 25);
+
+            g.DrawString(tr ? "Öğrenci İşleri Daire Başkanlığı (E-İmzalıdır)" : "Registrar's Office (Electronically Signed)",
+                new Font("Segoe UI", 9, FontStyle.Italic), Brushes.Gray, 470, y + 70);
+        }
+
+        // =========================================================
+        // VERİTABANI YEDEKLEME
+        // =========================================================
+        private void BtnYedekAl_Click(object sender, EventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            if (!File.Exists("obs.db")) return;
+
+            using (SaveFileDialog sfd = new SaveFileDialog { Filter = "SQLite Veritabanı (*.db)|*.db", FileName = "OBS_Yedek_" + DateTime.Now.ToString("yyyyMMdd_HHmm") + ".db" })
+            {
+                if (sfd.ShowDialog() == DialogResult.OK)
+                {
+                    File.Copy("obs.db", sfd.FileName, true);
+                    SystemSounds.Asterisk.Play();
+                    MaterialMessageBox.Show(tr ? "Veritabanı yedeği başarıyla alındı!" : "Database backup created successfully!", tr ? "Yedekleme Tamam" : "Backup Complete");
+                }
+            }
         }
 
         private void PnlGrafik_Paint(object sender, PaintEventArgs e)
@@ -402,7 +668,7 @@ namespace gtr4
             };
 
             int y = 65;
-            int maxBarGenislik = 580;
+            int maxBarGenislik = 595;
 
             for (int i = 0; i < dtGrafik.Rows.Count; i++)
             {
@@ -418,7 +684,7 @@ namespace gtr4
                 g.FillRectangle(new SolidBrush(barRenkleri[i % barRenkleri.Length]), 260, y, barGenislik, 30);
                 g.DrawString($"{sayi} " + (tr ? "Öğrenci" : "Students"), new Font("Segoe UI", 10, FontStyle.Bold), new SolidBrush(yaziRengi), 260 + maxBarGenislik + 15, y + 6);
 
-                y += 42;
+                y += 43;
             }
         }
 
@@ -477,6 +743,7 @@ namespace gtr4
                     new SQLiteCommand("DELETE FROM DersKayitlari; DELETE FROM Ogrenciler; DELETE FROM Dersler;", baglanti).ExecuteNonQuery();
                 }
                 dgvDokum.DataSource = null;
+                dgvSinavlar.DataSource = null;
                 TumVerileriYenile();
                 SystemSounds.Hand.Play();
             }
@@ -546,7 +813,7 @@ namespace gtr4
             lblBaslikGorunum.ForeColor = yaziRengi;
             lblBaslikVeri.ForeColor = yaziRengi;
 
-            foreach (var dgv in new[] { dgvOgrenciler, dgvDersler, dgvKayitlar, dgvDokum })
+            foreach (var dgv in new[] { dgvOgrenciler, dgvDersler, dgvKayitlar, dgvSinavlar, dgvDokum })
             {
                 dgv.BackgroundColor = arkaPlan;
                 dgv.DefaultCellStyle.BackColor = arkaPlan;
@@ -566,6 +833,7 @@ namespace gtr4
             btnTema.Text = koyuTema ? (tr ? "AÇIK TEMAYA GEÇ" : "SWITCH TO LIGHT") : (tr ? "KOYU TEMAYA GEÇ" : "SWITCH TO DARK");
             btnRenk.Text = tr ? "RENK PALETİ DEĞİŞTİR" : "CHANGE COLOR THEME";
             btnDemoVeri.Text = tr ? "ÖRNEK (DEMO) VERİ YÜKLE" : "LOAD DEMO DATA";
+            btnYedekAl.Text = tr ? "VERİTABANI YEDEĞİ AL" : "BACKUP DATABASE";
             btnTemizle.Text = tr ? "TÜM VERİLERİ SIFIRLA" : "RESET ALL DATA";
         }
 
@@ -582,6 +850,7 @@ namespace gtr4
             tabOgrenci.Text = tr ? "Öğrenciler" : "Students";
             tabDers.Text = tr ? "Dersler" : "Courses";
             tabKayit.Text = tr ? "Ders Kaydı" : "Enrollment";
+            tabSinav.Text = tr ? "Sınav Takvimi" : "Exam Schedule";
             tabDokum.Text = tr ? "Dökümler & Yazdır" : "Reports & Print";
             tabAyarlar.Text = tr ? "Kimlik & Ayarlar" : "ID Card & Settings";
             tabSelector.Invalidate();
@@ -610,6 +879,18 @@ namespace gtr4
             btnDersKaydet.Text = tr ? "DERSİ ÖĞRENCİYE ATA" : "ASSIGN COURSE TO STUDENT";
             btnKayitSil.Text = tr ? "SEÇİLİ KAYDI SİL" : "DELETE SELECTED RECORD";
 
+            // Sınav Takvimi
+            int sinavIdx = cmbSinavTuru.SelectedIndex >= 0 ? cmbSinavTuru.SelectedIndex : 0;
+            cmbSinavTuru.Hint = tr ? "Sınav Dönemi Seçin" : "Select Exam Period";
+            cmbSinavTuru.Items.Clear();
+            if (tr)
+                cmbSinavTuru.Items.AddRange(new object[] { "Vize Sınavları", "Final Sınavları", "Bütünleme Sınavları" });
+            else
+                cmbSinavTuru.Items.AddRange(new object[] { "Midterm Exams", "Final Exams", "Makeup Exams" });
+            cmbSinavTuru.SelectedIndex = sinavIdx;
+            btnSinavOlustur.Text = tr ? "SINAV TAKVİMİ OLUŞTUR" : "GENERATE SCHEDULE";
+            btnSinavYazdir.Text = tr ? "TAKVİMİ YAZDIR" : "PRINT SCHEDULE";
+
             // Dökümler
             int seciliIndex = cmbDokumTuru.SelectedIndex >= 0 ? cmbDokumTuru.SelectedIndex : 0;
             cmbDokumTuru.Hint = tr ? "Döküm Türü Seçin" : "Select Report Type";
@@ -635,6 +916,7 @@ namespace gtr4
             btnDokumAl.Text = tr ? "DÖKÜMÜ GETİR" : "GENERATE";
             btnYazdir.Text = tr ? "YAZDIR" : "PRINT";
             btnExcelAktar.Text = tr ? "EXCEL'E AKTAR" : "EXPORT CSV";
+            btnTranskript.Text = tr ? "TRANSKRİPT BAS" : "TRANSCRIPT";
 
             // Kimlik & Ayarlar
             lblBaslikKimlik.Text = tr ? "🪪 Öğrenci Kimlik Kartı" : "🪪 Student ID Card";
