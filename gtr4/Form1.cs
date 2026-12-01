@@ -2,6 +2,7 @@ using System;
 using System.Data;
 using System.Data.SQLite;
 using System.Drawing;
+using System.Drawing.Printing;
 using System.IO;
 using System.Windows.Forms;
 using MaterialSkin;
@@ -35,8 +36,12 @@ namespace gtr4
         DataGridView dgvKayitlar;
 
         MaterialComboBox cmbDokumTuru, cmbDokumOgrenciSec;
-        MaterialButton btnDokumAl;
+        MaterialButton btnDokumAl, btnYazdir;
         DataGridView dgvDokum;
+
+        PrintDocument printDocument;
+        PrintPreviewDialog printPreviewDialog;
+        int yazdirilanSatirIndex = 0;
 
         private void Form1_Load(object sender, EventArgs e)
         {
@@ -184,10 +189,11 @@ namespace gtr4
 
             tabKayit.Controls.AddRange(new Control[] { cmbKayitOgrenci, cmbKayitDers, btnDersKaydet, btnKayitSil, dgvKayitlar });
 
-            // 4. SEKME: DÖKÜMLER
-            cmbDokumTuru = new MaterialComboBox { Location = new Point(20, 20), Width = 280 };
-            cmbDokumOgrenciSec = new MaterialComboBox { Location = new Point(320, 20), Width = 280, Enabled = false };
-            btnDokumAl = new MaterialButton { Location = new Point(620, 25), Width = 180 };
+            // 4. SEKME: DÖKÜMLER VE YAZDIRMA
+            cmbDokumTuru = new MaterialComboBox { Location = new Point(20, 20), Width = 250 };
+            cmbDokumOgrenciSec = new MaterialComboBox { Location = new Point(285, 20), Width = 250, Enabled = false };
+            btnDokumAl = new MaterialButton { Location = new Point(550, 25), Width = 175 };
+            btnYazdir = new MaterialButton { Location = new Point(740, 25), Width = 150 };
 
             dgvDokum = TabloStiliOlustur(new Point(20, 95), new Size(930, 365));
 
@@ -196,8 +202,18 @@ namespace gtr4
                 cmbDokumOgrenciSec.Enabled = (cmbDokumTuru.SelectedIndex == 1);
             };
             btnDokumAl.Click += BtnDokumAl_Click;
+            btnYazdir.Click += BtnYazdir_Click;
 
-            tabDokum.Controls.AddRange(new Control[] { cmbDokumTuru, cmbDokumOgrenciSec, btnDokumAl, dgvDokum });
+            printDocument = new PrintDocument();
+            printDocument.PrintPage += PrintDocument_PrintPage;
+            printPreviewDialog = new PrintPreviewDialog
+            {
+                Document = printDocument,
+                Width = 900,
+                Height = 700
+            };
+
+            tabDokum.Controls.AddRange(new Control[] { cmbDokumTuru, cmbDokumOgrenciSec, btnDokumAl, btnYazdir, dgvDokum });
         }
 
         private void DiliUygula(string dil)
@@ -259,6 +275,7 @@ namespace gtr4
             cmbDokumTuru.SelectedIndex = seciliIndex;
             cmbDokumOgrenciSec.Hint = tr ? "Öğrenci Seçin (2. Seçenek İçin)" : "Select Student (For Option 2)";
             btnDokumAl.Text = tr ? "DÖKÜMÜ GETİR" : "GENERATE REPORT";
+            btnYazdir.Text = tr ? "YAZDIR" : "PRINT";
 
             // Tablo sütun başlıklarını ve döküm tablosunu güncelle
             TabloBasliklariniGuncelle();
@@ -582,6 +599,83 @@ namespace gtr4
                 da.Fill(dt);
                 dgvDokum.DataSource = dt;
             }
+        }
+
+        private void BtnYazdir_Click(object sender, EventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            if (dgvDokum.Rows.Count == 0)
+            {
+                MaterialMessageBox.Show(tr ? "Yazdırılacak veri bulunamadı. Önce döküm getirin." : "No data to print. Generate a report first.", tr ? "Uyarı" : "Warning");
+                return;
+            }
+
+            yazdirilanSatirIndex = 0;
+            printPreviewDialog.ShowDialog();
+        }
+
+        private void PrintDocument_PrintPage(object sender, PrintPageEventArgs e)
+        {
+            bool tr = (aktifDil == "TR");
+            Graphics g = e.Graphics;
+
+            Font baslikFont = new Font("Segoe UI", 14, FontStyle.Bold);
+            Font altBaslikFont = new Font("Segoe UI", 10, FontStyle.Regular);
+            Font tabloBaslikFont = new Font("Segoe UI", 10, FontStyle.Bold);
+            Font icerikFont = new Font("Segoe UI", 10, FontStyle.Regular);
+
+            int solBosluk = 50;
+            int ustBosluk = 50;
+            int satirYukseklik = 30;
+
+            // 1. Rapor Başlığı ve Tarih
+            string raporBaslik = cmbDokumTuru.Text;
+            g.DrawString(raporBaslik, baslikFont, Brushes.Black, solBosluk, ustBosluk);
+
+            string tarihMetni = (tr ? "Tarih: " : "Date: ") + DateTime.Now.ToString("dd.MM.yyyy HH:mm");
+            g.DrawString(tarihMetni, altBaslikFont, Brushes.Gray, solBosluk, ustBosluk + 28);
+
+            ustBosluk += 65;
+
+            // 2. Tablo Sütun Genişlikleri (Eşit Dağıtılmış)
+            int sutunSayisi = dgvDokum.Columns.Count;
+            int sutunGenislik = (e.PageBounds.Width - (solBosluk * 2)) / sutunSayisi;
+
+            // 3. Tablo Başlıkları (Header)
+            for (int i = 0; i < sutunSayisi; i++)
+            {
+                Rectangle hucre = new Rectangle(solBosluk + (i * sutunGenislik), ustBosluk, sutunGenislik, satirYukseklik);
+                g.FillRectangle(Brushes.LightGray, hucre);
+                g.DrawRectangle(Pens.Black, hucre);
+                g.DrawString(dgvDokum.Columns[i].HeaderText, tabloBaslikFont, Brushes.Black, hucre.X + 5, hucre.Y + 6);
+            }
+
+            ustBosluk += satirYukseklik;
+
+            // 4. Satır Verileri (Çoklu sayfa destekli)
+            while (yazdirilanSatirIndex < dgvDokum.Rows.Count)
+            {
+                if (ustBosluk + satirYukseklik > e.MarginBounds.Bottom)
+                {
+                    e.HasMorePages = true;
+                    return;
+                }
+
+                DataGridViewRow row = dgvDokum.Rows[yazdirilanSatirIndex];
+                for (int i = 0; i < sutunSayisi; i++)
+                {
+                    Rectangle hucre = new Rectangle(solBosluk + (i * sutunGenislik), ustBosluk, sutunGenislik, satirYukseklik);
+                    g.DrawRectangle(Pens.Black, hucre);
+                    string deger = row.Cells[i].Value?.ToString() ?? "";
+                    g.DrawString(deger, icerikFont, Brushes.Black, hucre.X + 5, hucre.Y + 6);
+                }
+
+                ustBosluk += satirYukseklik;
+                yazdirilanSatirIndex++;
+            }
+
+            e.HasMorePages = false;
+            yazdirilanSatirIndex = 0;
         }
     }
 }
